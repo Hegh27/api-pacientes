@@ -1,5 +1,16 @@
 <?php
 // index.php - Router mejorado
+error_reporting(E_ALL);
+ini_set('display_errors', 0); // ← Importante: NO mostrar errores como HTML
+
+header("Content-Type: application/json; charset=utf-8");
+header("Access-Control-Allow-Origin: *");
+header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
+header("Access-Control-Allow-Headers: Content-Type, Authorization");
+
+require_once 'config/database.php';
+require_once 'middleware/AuthMiddleware.php';
+
 header("Content-Type: application/json");
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
@@ -51,16 +62,22 @@ if ($segments[0] === 'pacientes') {
 
     $id = $segments[1] ?? null;
 
-    switch ($requestMethod) {
+        switch ($requestMethod) {
         case 'GET':
             $id ? $controller->show($id) : $controller->index();
             break;
         case 'POST':
             $controller->store();
             break;
+        case 'PUT':
+            if ($id) $controller->update($id);
+            break;
+        case 'DELETE':
+            if ($id) $controller->destroy($id);
+            break;
         default:
             http_response_code(405);
-            echo json_encode(["error" => "Método no permitido"]);
+            echo json_encode(["success" => false, "error" => "Método no permitido"]);
     }
     exit;
 }

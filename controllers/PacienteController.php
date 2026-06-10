@@ -29,37 +29,126 @@ public function index() {
     }
 
     public function show($id) {
-        $paciente = $this->pacienteModel->getById($id);
-        if ($paciente) {
-            echo json_encode($paciente);
-        } else {
-            http_response_code(404);
-            echo json_encode(["error" => "Paciente no encontrado"]);
-        }
-    }
+        try {
+            if (!is_numeric($id) || $id <= 0) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "ID inválido"]);
+                return;
+            }
 
-    public function store() {
-        $data = json_decode(file_get_contents('php://input'), true);
-        // Validaciones básicas
-        if (empty($data['numero_documento']) || empty($data['nombre1']) || empty($data['apellido1'])) {
-            http_response_code(400);
-            echo json_encode(["error" => "Datos obligatorios faltantes"]);
-            return;
-        }
-        if (!empty($data['correo']) && !filter_var($data['correo'], FILTER_VALIDATE_EMAIL)) {
-            http_response_code(400);
-            echo json_encode(["error" => "Correo inválido"]);
-            return;
-        }
+            $paciente = $this->pacienteModel->getById($id);
 
-        if ($this->pacienteModel->create($data)) {
-            http_response_code(201);
-            echo json_encode(["message" => "Paciente creado exitosamente"]);
-        } else {
+            if ($paciente) {
+                echo json_encode([
+                    "success" => true,
+                    "data" => $paciente
+                ]);
+            } else {
+                http_response_code(404);
+                echo json_encode(["success" => false, "error" => "Paciente no encontrado"]);
+            }
+        } catch (Exception $e) {
             http_response_code(500);
-            echo json_encode(["error" => "Error al crear paciente"]);
+            echo json_encode([
+                "success" => false,
+                "error" => "Error interno: " . $e->getMessage()
+            ]);
         }
     }
+
+public function store() {
+        try {
+            $data = json_decode(file_get_contents('php://input'), true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "JSON inválido"]);
+                return;
+            }
+
+            // Validaciones
+            if (empty($data['numero_documento']) || empty($data['nombre1']) || empty($data['apellido1'])) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "Faltan datos obligatorios: número de documento, nombre1 y apellido1"]);
+                return;
+            }
+
+            if (!empty($data['correo']) && !filter_var($data['correo'], FILTER_VALIDATE_EMAIL)) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "Correo electrónico inválido"]);
+                return;
+            }
+
+            $resultado = $this->pacienteModel->create($data);
+
+            if ($resultado) {
+                http_response_code(201);
+                echo json_encode([
+                    "success" => true,
+                    "message" => "Paciente creado exitosamente"
+                ]);
+            } else {
+                http_response_code(500);
+                echo json_encode(["success" => false, "error" => "No se pudo guardar en la base de datos"]);
+            }
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode([
+                "success" => false,
+                "error" => "Error interno: " . $e->getMessage()
+            ]);
+        }
+    }
+    public function update($id) {
+        try {
+            if (!is_numeric($id) || $id <= 0) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "ID inválido"]);
+                return;
+            }
+
+            $data = json_decode(file_get_contents('php://input'), true);
+
+            if (empty($data['numero_documento']) || empty($data['nombre1']) || empty($data['apellido1'])) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "Faltan datos obligatorios"]);
+                return;
+            }
+
+            $resultado = $this->pacienteModel->update($id, $data);
+
+            echo json_encode([
+                "success" => $resultado,
+                "message" => $resultado ? "Paciente actualizado correctamente" : "No se pudo actualizar"
+            ]);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode(["success" => false, "error" => "Error interno: " . $e->getMessage()]);
+        }
+    }
+
+    public function destroy($id) {
+        try {
+            if (!is_numeric($id) || $id <= 0) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "ID inválido"]);
+                return;
+            }
+
+            $resultado = $this->pacienteModel->delete($id);
+
+            echo json_encode([
+                "success" => $resultado,
+                "message" => $resultado ? "Paciente eliminado correctamente" : "No se pudo eliminar"
+            ]);
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode(["success" => false, "error" => "Error interno: " . $e->getMessage()]);
+        }
+    }
+
+    
+    
 
     // Puedes agregar update() y destroy() de forma similar
 }

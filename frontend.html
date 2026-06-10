@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Pacientes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-4 text-center">🏥 Gestión de Pacientes</h1>
+
+        <!-- Autenticación -->
+        <div class="card mb-4">
+            <div class="card-header">Autenticación</div>
+            <div class="card-body">
+                <div class="input-group">
+                    <input type="text" id="token" class="form-control" placeholder="Pega aquí tu JWT Token">
+                    <button class="btn btn-primary" onclick="saveToken()">Guardar Token</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Formulario Crear / Editar -->
+            <div class="col-lg-5">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 id="formTitle">Registrar Nuevo Paciente</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="pacienteForm">
+                            <input type="hidden" id="pacienteId">
+
+                            <!-- Campos del formulario (igual que antes) -->
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label>Tipo Documento</label>
+                                    <select class="form-select" id="tipo_documento_id" required>
+                                        <option value="1">Cédula de Ciudadanía</option>
+                                        <option value="2">Tarjeta de Identidad</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>N° Documento</label>
+                                    <input type="text" class="form-control" id="numero_documento" required>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3"><label>Nombre 1</label><input type="text" class="form-control" id="nombre1" required></div>
+                                <div class="col-md-6 mb-3"><label>Nombre 2</label><input type="text" class="form-control" id="nombre2"></div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3"><label>Apellido 1</label><input type="text" class="form-control" id="apellido1" required></div>
+                                <div class="col-md-6 mb-3"><label>Apellido 2</label><input type="text" class="form-control" id="apellido2"></div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label>Género</label>
+                                    <select class="form-select" id="genero_id" required>
+                                        <option value="1">Masculino</option>
+                                        <option value="2">Femenino</option>
+                                        <option value="3">Otro</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>Correo</label>
+                                    <input type="email" class="form-control" id="correo">
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label>Departamento</label>
+                                    <select class="form-select" id="departamento_id" required>
+                                        <option value="1">Norte de Santander</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label>Municipio</label>
+                                    <select class="form-select" id="municipio_id" required>
+                                        <option value="1">Cúcuta</option>
+                                        <option value="2">Ocaña</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-success w-100" id="btnSubmit">Guardar Paciente</button>
+                            <button type="button" class="btn btn-secondary w-100 mt-2" onclick="cancelarEdicion()" id="btnCancel" style="display:none;">Cancelar Edición</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Pacientes -->
+            <div class="col-lg-7">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between">
+                        <h5>Lista de Pacientes</h5>
+                        <button class="btn btn-sm btn-outline-primary" onclick="cargarPacientes()">Actualizar Lista</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="mensaje" class="alert d-none"></div>
+                        <table class="table table-hover" id="tablaPacientes">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Documento</th>
+                                    <th>Nombre Completo</th>
+                                    <th>Género</th>
+                                    <th>Correo</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let token = localStorage.getItem('jwt_token');
+        let editandoId = null;
+
+        function saveToken() {
+            token = document.getElementById('token').value.trim();
+            if (token) {
+                localStorage.setItem('jwt_token', token);
+                alert('Token guardado');
+                cargarPacientes();
+            }
+        }
+
+        function mostrarMensaje(texto, tipo = 'success') {
+            const msg = document.getElementById('mensaje');
+            msg.className = `alert alert-${tipo}`;
+            msg.textContent = texto;
+            msg.classList.remove('d-none');
+            setTimeout(() => msg.classList.add('d-none'), 6000);
+        }
+
+        async function cargarPacientes() {
+            if (!token) return mostrarMensaje('Ingresa tu Token JWT', 'warning');
+
+            try {
+                const res = await fetch('index.php/pacientes', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+
+                if (!data.success) throw new Error(data.error);
+
+                const tbody = document.querySelector('#tablaPacientes tbody');
+                tbody.innerHTML = '';
+
+                data.data.forEach(p => {
+                    const nombre = `${p.nombre1} ${p.nombre2||''} ${p.apellido1} ${p.apellido2||''}`.trim();
+                    const row = `
+                        <tr>
+                            <td>${p.id}</td>
+                            <td>${p.tipo_doc} ${p.numero_documento}</td>
+                            <td>${nombre}</td>
+                            <td>${p.genero}</td>
+                            <td>${p.correo || '-'}</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning" onclick="editarPaciente(${p.id})">Editar</button>
+                                <button class="btn btn-sm btn-danger" onclick="eliminarPaciente(${p.id})">Eliminar</button>
+                            </td>
+                        </tr>`;
+                    tbody.innerHTML += row;
+                });
+            } catch (error) {
+                mostrarMensaje('Error: ' + error.message, 'danger');
+            }
+        }
+
+        // ==================== CREAR / ACTUALIZAR ====================
+        document.getElementById('pacienteForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!token) return mostrarMensaje('Token requerido', 'warning');
+
+            const formData = {
+                tipo_documento_id: document.getElementById('tipo_documento_id').value,
+                numero_documento: document.getElementById('numero_documento').value,
+                nombre1: document.getElementById('nombre1').value,
+                nombre2: document.getElementById('nombre2').value,
+                apellido1: document.getElementById('apellido1').value,
+                apellido2: document.getElementById('apellido2').value,
+                genero_id: document.getElementById('genero_id').value,
+                departamento_id: document.getElementById('departamento_id').value,
+                municipio_id: document.getElementById('municipio_id').value,
+                correo: document.getElementById('correo').value
+            };
+
+            const url = editandoId ? `index.php/pacientes/${editandoId}` : 'index.php/pacientes';
+            const method = editandoId ? 'PUT' : 'POST';
+
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await res.json();
+
+                if (data.success) {
+                    mostrarMensaje(editandoId ? 'Paciente actualizado' : 'Paciente creado exitosamente');
+                    cancelarEdicion();
+                    cargarPacientes();
+                } else {
+                    mostrarMensaje(data.error || 'Error al guardar', 'danger');
+                }
+            } catch (error) {
+                mostrarMensaje('Error de conexión', 'danger');
+            }
+        });
+
+        // Editar paciente
+        async function editarPaciente(id) {
+            try {
+                const res = await fetch(`index.php/pacientes/${id}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (!res.ok) throw new Error('Error del servidor');
+
+                const data = await res.json();
+
+                if (!data.success) throw new Error(data.error || 'Paciente no encontrado');
+
+                const p = data.data;
+                editandoId = id;
+
+                // Llenar formulario
+                document.getElementById('tipo_documento_id').value = p.tipo_documento_id || 1;
+                document.getElementById('numero_documento').value = p.numero_documento;
+                document.getElementById('nombre1').value = p.nombre1;
+                document.getElementById('nombre2').value = p.nombre2 || '';
+                document.getElementById('apellido1').value = p.apellido1;
+                document.getElementById('apellido2').value = p.apellido2 || '';
+                document.getElementById('genero_id').value = p.genero_id || 1;
+                document.getElementById('correo').value = p.correo || '';
+                document.getElementById('departamento_id').value = p.departamento_id || 1;
+                document.getElementById('municipio_id').value = p.municipio_id || 1;
+
+                document.getElementById('formTitle').textContent = 'Editar Paciente';
+                document.getElementById('btnSubmit').textContent = 'Actualizar Paciente';
+                document.getElementById('btnCancel').style.display = 'block';
+
+            } catch (error) {
+                mostrarMensaje('Error al cargar datos para editar: ' + error.message, 'danger');
+                console.error(error);
+            }
+        }
+
+        function cancelarEdicion() {
+            editandoId = null;
+            document.getElementById('pacienteForm').reset();
+            document.getElementById('formTitle').textContent = 'Registrar Nuevo Paciente';
+            document.getElementById('btnSubmit').textContent = 'Guardar Paciente';
+            document.getElementById('btnCancel').style.display = 'none';
+        }
+
+        // Eliminar paciente
+        async function eliminarPaciente(id) {
+            if (!confirm('¿Estás seguro de eliminar este paciente?')) return;
+
+            try {
+                const res = await fetch(`index.php/pacientes/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    mostrarMensaje('Paciente eliminado correctamente');
+                    cargarPacientes();
+                } else {
+                    mostrarMensaje(data.error || 'Error al eliminar', 'danger');
+                }
+            } catch (error) {
+                mostrarMensaje('Error al eliminar', 'danger');
+            }
+        }
+
+        // Cargar al iniciar
+        window.onload = () => {
+            if (token) document.getElementById('token').value = token;
+            cargarPacientes();
+        };
+    </script>
+</body>
+</html>

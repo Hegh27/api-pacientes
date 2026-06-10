@@ -31,8 +31,11 @@ class Paciente {
 
     public function getById($id) {
         $stmt = $this->pdo->prepare("
-            SELECT p.*, t.nombre as tipo_doc, g.nombre as genero,
-                   d.nombre as departamento, m.nombre as municipio
+            SELECT p.*, 
+                   t.nombre as tipo_doc, 
+                   g.nombre as genero,
+                   d.nombre as departamento, 
+                   m.nombre as municipio
             FROM paciente p 
             JOIN tipos_documento t ON p.tipo_documento_id = t.id 
             JOIN genero g ON p.genero_id = g.id 
@@ -44,11 +47,11 @@ class Paciente {
         return $stmt->fetch();
     }
 
-    public function create($data, $foto = null) {
+    public function create($data) {
         $sql = "INSERT INTO paciente 
                 (tipo_documento_id, numero_documento, nombre1, nombre2, apellido1, apellido2, 
-                 genero_id, departamento_id, municipio_id, correo, foto) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                 genero_id, departamento_id, municipio_id, correo) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         
         $stmt = $this->pdo->prepare($sql);
         return $stmt->execute([
@@ -61,11 +64,43 @@ class Paciente {
             $data['genero_id'], 
             $data['departamento_id'], 
             $data['municipio_id'],
-            $data['correo'] ?? null, 
-            $foto
+            $data['correo'] ?? null
         ]);
     }
 
-    // Métodos update y delete los agregaremos después
+        public function update($id, $data) {
+        $sql = "UPDATE paciente SET 
+                tipo_documento_id = ?, 
+                numero_documento = ?, 
+                nombre1 = ?, 
+                nombre2 = ?, 
+                apellido1 = ?, 
+                apellido2 = ?, 
+                genero_id = ?, 
+                departamento_id = ?, 
+                municipio_id = ?, 
+                correo = ? 
+                WHERE id = ?";
+
+        $stmt = $this->pdo->prepare($sql);
+        return $stmt->execute([
+            $data['tipo_documento_id'], 
+            $data['numero_documento'], 
+            $data['nombre1'],
+            $data['nombre2'] ?? null, 
+            $data['apellido1'], 
+            $data['apellido2'] ?? null,
+            $data['genero_id'], 
+            $data['departamento_id'], 
+            $data['municipio_id'],
+            $data['correo'] ?? null,
+            $id
+        ]);
+    }
+
+    public function delete($id) {
+        $stmt = $this->pdo->prepare("DELETE FROM paciente WHERE id = ?");
+        return $stmt->execute([$id]);
+    }
 }
 ?>
